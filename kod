@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8">
+  <title>Моя копілка</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      text-align: center;
+      background: #f8f8f8;
+      margin: 0;
+      padding: 20px;
+    }
+    #app {
+      max-width: 600px;
+      margin: auto;
+      padding: 20px;
+      background: white;
+      border-radius: 12px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+    }
+    button {
+      margin: 5px;
+      padding: 8px 15px;
+      font-size: 14px;
+      border: none;
+      border-radius: 6px;
+      background: #4caf50;
+      color: white;
+      cursor: pointer;
+    }
+    button:hover { background: #45a049; }
+    .danger { background:#f44336; }
+    .danger:hover { background:#d73833; }
+    #transactions {
+      text-align: left;
+      margin-top: 20px;
+      max-height: 200px;
+      overflow-y: auto;
+      font-size: 14px;
+    }
+    .minus { color: red; }
+    .plus { color: green; }
+    input {
+      padding: 6px;
+      margin: 5px;
+      border-radius: 6px;
+      border: 1px solid #aaa;
+      width: 90%;
+    }
+    #spendForm {
+      display: none;
+      margin-top: 15px;
+      background: #f0f0f0;
+      padding: 10px;
+      border-radius: 8px;
+    }
+    #adminPanel {
+      display: none;
+      text-align: left;
+    }
+    .accountBox {
+      border: 1px solid #ccc;
+      border-radius: 8px;
+      padding: 10px;
+      margin: 10px 0;
+    }
+    .accountBox h3 { margin: 5px 0; }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <!-- Екран входу -->
+    <div id="loginScreen">
+      <h2>Вхід</h2>
+      <input type="text" id="username" placeholder="Ім'я"><br>
+      <input type="password" id="pin" placeholder="Пін-код"><br>
+      <button onclick="login()">Увійти</button>
+    </div>
+
+    <!-- Основний екран користувача -->
+    <div id="mainScreen" style="display:none;">
+      <h1>Я назбирав: <span id="balance">0</span> грн</h1>
+      <div>
+        <button onclick="changeBalance(1)">+1</button>
+        <button onclick="changeBalance(10)">+10</button>
+        <button onclick="changeBalance(20)">+20</button>
+        <button onclick="changeBalance(50)">+50</button>
+        <button onclick="changeBalance(100)">+100</button>
+      </div>
+      <div>
+        <button onclick="showSpendForm()" class="danger">- Витратити</button>
+      </div>
+
+      <!-- форма для витрат -->
+      <div id="spendForm">
+        <input type="number" id="spendAmount" placeholder="Сума"><br>
+        <input type="text" id="spendNote" placeholder="На що витратив?"><br>
+        <button onclick="submitSpend()">Підтвердити</button>
+        <button onclick="hideSpendForm()" class="danger">Скасувати</button>
+      </div>
+
+      <h3>Мої транзакції</h3>
+      <div id="transactions"></div>
+      <button onclick="clearTransactions()" class="danger">Очистити транзакції</button><br>
+      <button onclick="logout()" class="danger">Вийти</button>
+    </div>
+
+    <!-- Панель адміністратора -->
+    <div id="adminPanel">
+      <h2>Адмін-панель (nastroiki_bot)</h2>
+      <p>Всі акаунти, створені у копілці:</p>
+      <div id="accountsList"></div>
+      <button onclick="resetAll()" class="danger">🔄 Скинути всю програму</button><br>
+      <button onclick="logoutAdmin()" class="danger">Вийти з адмінки</button>
+    </div>
+  </div>
+
+  <script>
+    let currentUser = null;
+    let users = JSON.parse(localStorage.getItem("users") || "{}");
+
+    function login() {
+      const name = document.getElementById("username").value.trim();
+      const pin = document.getElementById("pin").value.trim();
+
+      // Вхід в адмінку
+      if (name === "nastroiki_bot" && pin === "93 48 43 82") {
+        if (confirm("На email ytuber9228@gmail.com відправлено код підтвердження. Продовжити вхід у адмінку?")) {
+          showAdmin();
+        }
+        return;
+      }
+
+      if (!name || !pin) {
+        alert("Введи ім'я та пін-код");
+        return;
+      }
+      if (!users[name]) {
+        users[name] = { pin: pin, balance: 0, transactions: [], created: new Date().toLocaleString() };
+      } else if (users[name].pin !== pin) {
+        alert("Неправильний пін-код!");
+        return;
+      }
+      currentUser = name;
+      saveData();
+      showMain();
+    }
+
+    function logout() {
+      currentUser = null;
+      document.getElementById("mainScreen").style.display = "none";
+      document.getElementById("loginScreen").style.display = "block";
+    }
+
+    function showMain() {
+      document.getElementById("loginScreen").style.display = "none";
+      document.getElementById("mainScreen").style.display = "block";
+      hideSpendForm();
+      updateUI();
+    }
+
+    function updateUI() {
+      if (!currentUser) return;
+      document.getElementById("balance").textContent = users[currentUser].balance;
+      const list = document.getElementById("transactions");
+      list.innerHTML = "";
+      users[currentUser].transactions.slice().reverse().forEach(t => {
+        const div = document.createElement("div");
+        div.className = t.amount > 0 ? "plus" : "minus";
+        div.textContent = `${t.date}  ${t.amount > 0 ? "+" : ""}${t.amount}  ${t.note || ""}`;
+        list.appendChild(div);
+      });
+    }
+
+    function changeBalance(amount) {
+      users[currentUser].balance += amount;
+      users[currentUser].transactions.push({
+        amount: amount,
+        note: "поповнення",
+        date: new Date().toLocaleString()
+      });
+      saveData();
+      updateUI();
+    }
+
+    function showSpendForm() {
+      document.getElementById("spendForm").style.display = "block";
+    }
+    function hideSpendForm() {
+      document.getElementById("spendForm").style.display = "none";
+      document.getElementById("spendAmount").value = "";
+      document.getElementById("spendNote").value = "";
+    }
+    function submitSpend() {
+      const sum = parseInt(document.getElementById("spendAmount").value, 10);
+      const note = document.getElementById("spendNote").value.trim();
+      if (isNaN(sum) || sum <= 0) {
+        alert("Введи коректну суму!");
+        return;
+      }
+      users[currentUser].balance -= sum;
+      users[currentUser].transactions.push({
+        amount: -sum,
+        note: note || "витрата",
+        date: new Date().toLocaleString()
+      });
+      saveData();
+      hideSpendForm();
+      updateUI();
+    }
+
+    function clearTransactions() {
+      if (confirm("Точно очистити всі транзакції?")) {
+        users[currentUser].transactions = [];
+        saveData();
+        updateUI();
+      }
+    }
+
+    function saveData() {
+      localStorage.setItem("users", JSON.stringify(users));
+    }
+
+    // --- Адмін функції ---
+    function showAdmin() {
+      document.getElementById("loginScreen").style.display = "none";
+      document.getElementById("adminPanel").style.display = "block";
+      renderAccounts();
+    }
+
+    function logoutAdmin() {
+      document.getElementById("adminPanel").style.display = "none";
+      document.getElementById("loginScreen").style.display = "block";
+    }
+
+    function renderAccounts() {
+      const list = document.getElementById("accountsList");
+      list.innerHTML = "";
+      Object.keys(users).forEach(name => {
+        const acc = users[name];
+        const box = document.createElement("div");
+        box.className = "accountBox";
+        box.innerHTML = `
+          <h3>👤 ${name}</h3>
+          <p>Пін: ${acc.pin}</p>
+          <p>Баланс: ${acc.balance} грн</p>
+          <p>Створено: ${acc.created || "невідомо"}</p>
+          <button onclick="addMoney('${name}',10)">+10 грн</button>
+          <button onclick="removeMoney('${name}',10)" class="danger">-10 грн</button>
+          <button onclick="clearUserTransactions('${name}')">Очистити транзакції</button>
+          <button onclick="deleteAccount('${name}')" class="danger">Видалити акаунт</button>
+          <details>
+            <summary>Транзакції</summary>
+            <div>${acc.transactions.map(t=>`${t.date}: ${t.amount>0?"+":""}${t.amount} ${t.note||""}`).join("<br>")}</div>
+          </details>
+        `;
+        list.appendChild(box);
+      });
+    }
+
+    function addMoney(user, sum) {
+      users[user].balance += sum;
+      users[user].transactions.push({ amount: sum, note:"адмін +", date: new Date().toLocaleString() });
+      saveData(); renderAccounts();
+    }
+
+    function removeMoney(user, sum) {
+      users[user].balance -= sum;
+      users[user].transactions.push({ amount: -sum, note:"адмін -", date: new Date().toLocaleString() });
+      saveData(); renderAccounts();
+    }
+
+    function clearUserTransactions(user) {
+      if (confirm("Очистити всі транзакції акаунта "+user+"?")) {
+        users[user].transactions = [];
+        saveData(); renderAccounts();
+      }
+    }
+
+    function deleteAccount(user) {
+      if (confirm("Видалити акаунт "+user+"?")) {
+        delete users[user];
+        saveData(); renderAccounts();
+      }
+    }
+
+function resetAll() {
+  const code = prompt("Введіть код підтвердження для скидання:");
+  if (code === "resetall48900987") {
+    localStorage.clear();
+    users = {};
+    renderAccounts();
+    alert("✅ Все скинуто! Дані видалено.");
+    location.reload();
+  } else {
+    alert("❌ Невірний код!");
+  }
+}
+
+
+
+  </script>
+</body>
+</html>
